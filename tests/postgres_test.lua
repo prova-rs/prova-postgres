@@ -18,6 +18,9 @@ prova.group("postgres", { requires = { "docker" } }, function(g)
     t:expect(rows[1][1]):equals("1")
     t:expect(rows[1][2]):equals("alpha")
     t:expect(rows[2][2]):equals("beta")
+
+    -- parameterized (client-side binding)
+    t:expect(c:query_value("SELECT name FROM items WHERE id = $1", { 1 })):equals("alpha")
   end)
 
   g:test("url is the postgres endpoint for the app under test", function(t)

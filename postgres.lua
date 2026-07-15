@@ -10,33 +10,49 @@
 --   db.client:query_value("SELECT count(*) FROM t")               -- "2"
 --   db.client:query("SELECT id, name FROM t ORDER BY id")         -- { {"1","a"}, {"2","b"} }
 
+-- SQL-escape a Lua value for inline substitution: strings single-quoted (embedded quotes doubled),
+-- numbers/bools verbatim, nil → NULL.
+local function esc(v)
+  if v == nil then return "NULL"
+  elseif type(v) == "number" then return tostring(v)
+  elseif type(v) == "boolean" then return v and "TRUE" or "FALSE"
+  else return "'" .. tostring(v):gsub("'", "''") .. "'" end
+end
+
+-- Client-side positional binding: the psql CLI has no server-side prepared statements, so substitute
+-- `$1`, `$2`, … with escaped `params` before sending — keeping `"… WHERE x = $1", { val }` working
+-- and injection-safe for scalar values (the common test case).
+local function bind(sql, params)
+  if not params then return sql end
+  return (sql:gsub("%$(%d+)", function(n) return esc(params[tonumber(n)]) end))
+end
+
 -- Run one SQL statement via psql inside the container, tuples-only + unaligned (`-tA`) so output is
--- just the data (rows newline-separated, columns `|`-separated). PGPASSWORD is set via the argv-level
--- `env` prefix trick... but cleaner: pass it through the argv by running under `env`. Here we use the
--- argv form of container:run (no shell, no quoting) with `env` setting PGPASSWORD.
-local function psql(container, conn, sql)
+-- just the data (rows newline-separated, columns `|`-separated). PGPASSWORD is passed via `env` in the
+-- argv form of container:run (no shell, no quoting).
+local function psql(container, conn, sql, params)
   return container:run({
     "env", "PGPASSWORD=" .. conn.password,
-    "psql", "-U", conn.user, "-d", conn.database, "-tAc", sql,
+    "psql", "-U", conn.user, "-d", conn.database, "-tAc", bind(sql, params),
   })
 end
 
 local function make_client(container, conn)
   local client = {}
 
-  function client:execute(sql)
-    psql(container, conn, sql)
+  function client:execute(sql, params)
+    psql(container, conn, sql, params)
     return self
   end
 
   -- `prova.parse.rows` splits psql's `-tA` output (rows newline-separated, columns `|`-separated).
-  function client:query(sql)
-    return prova.parse.rows(psql(container, conn, sql), "|")
+  function client:query(sql, params)
+    return prova.parse.rows(psql(container, conn, sql, params), "|")
   end
 
   -- Scalar: first column of the first row (nil if no rows).
-  function client:query_value(sql)
-    local rows = self:query(sql)
+  function client:query_value(sql, params)
+    local rows = self:query(sql, params)
     return rows[1] and rows[1][1] or nil
   end
 
