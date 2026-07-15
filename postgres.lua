@@ -19,6 +19,15 @@ local function esc(v)
   else return "'" .. tostring(v):gsub("'", "''") .. "'" end
 end
 
+-- Coerce a scalar CLI value: a canonical numeric string → number, else leave it (so `count(*)`
+-- reads as 5, not "5", while text like "007" or "widget" is preserved).
+local function coerce(v)
+  if v == nil then return nil end
+  local n = tonumber(v)
+  if n and tostring(n) == v then return n end
+  return v
+end
+
 -- Client-side positional binding: the psql CLI has no server-side prepared statements, so substitute
 -- `$1`, `$2`, … with escaped `params` before sending — keeping `"… WHERE x = $1", { val }` working
 -- and injection-safe for scalar values (the common test case).
@@ -53,7 +62,7 @@ local function make_client(container, conn)
   -- Scalar: first column of the first row (nil if no rows).
   function client:query_value(sql, params)
     local rows = self:query(sql, params)
-    return rows[1] and rows[1][1] or nil
+    return coerce(rows[1] and rows[1][1] or nil)
   end
 
   function client:close() end

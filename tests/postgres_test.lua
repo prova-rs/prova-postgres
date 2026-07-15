@@ -11,7 +11,7 @@ prova.group("postgres", { requires = { "docker" } }, function(g)
     c:execute("CREATE TABLE items (id int, name text)")
     c:execute("INSERT INTO items VALUES (1, 'alpha'), (2, 'beta')")
 
-    t:expect(c:query_value("SELECT count(*) FROM items")):equals("2")
+    t:expect(c:query_value("SELECT count(*) FROM items")):equals(2)
 
     local rows = c:query("SELECT id, name FROM items ORDER BY id")
     t:expect(#rows):equals(2)
