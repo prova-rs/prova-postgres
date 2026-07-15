@@ -1,0 +1,8 @@
+[plugin]
+name        = "postgres"
+entry       = "postgres.lua"
+description = "PostgreSQL — docker-exec over psql, zero native code"
+license     = "MIT"
+
+[requires]
+prova = ">=0.1, <0.2"
