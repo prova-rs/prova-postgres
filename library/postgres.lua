@@ -1,48 +1,60 @@
 ---@meta postgres
---- LuaCATS annotations for the `postgres` Prova plugin — the consumer-facing contract for
---- `local postgres = require("postgres")`. prova syncs this into a project's `annotations/` so
---- `require("postgres")` resolves by module name. Keep in step with `../postgres.lua`.
+--- prova-postgres — PostgreSQL via docker-exec over `psql` (zero native code).
+---
+--- Editor-only type stub for `require("postgres")`: it gives consumers completion and signatures and
+--- ships nothing at runtime. Keep it in sync with init.lua's public API.
 
----A docker-exec Postgres client (drives `psql` inside the container).
+local postgres = {}
+
+--- Options for `postgres.container`.
+---@class postgres.ContainerOpts
+---@field user? string      # role to create and connect as (default "prova")
+---@field password? string  # its password (default "prova")
+---@field database? string  # database to create and target (default "prova")
+---@field image? string     # override the container image (default "postgres")
+---@field tag? string       # override the image tag (default "16-alpine")
+
+--- The docker-exec client attached to a provisioned container: every call is one `psql -tAc` exec
+--- inside it. `$1`, `$2`, … placeholders in `sql` are bound client-side from `params` (SQL-escaped
+--- scalars — strings quoted, numbers/booleans verbatim, nil → NULL) before sending.
 ---@class postgres.Client
 local Client = {}
 
----Run a statement, discarding output. Params bind `$1`, `$2`, … (client-side, injection-safe scalars).
+--- Run one SQL statement, discarding its output; raises on a psql error. Chainable.
 ---@param sql string
----@param params any[]?
----@return postgres.Client self
+---@param params? any[]
+---@return postgres.Client
 function Client:execute(sql, params) end
 
----Run a query, returning rows of columns. Values are positional and string-typed.
+--- Run one query; returns the rows as a list of column lists, every value a string (psql's
+--- tuples-only unaligned output, rows newline-separated, columns `|`-separated).
 ---@param sql string
----@param params any[]?
----@return string[][] rows
+---@param params? any[]
+---@return string[][]
 function Client:query(sql, params) end
 
----Run a query, returning the first column of the first row (nil if no rows). Canonical numeric
----strings are coerced to numbers (so `count(*)` reads as 5, not "5").
+--- Scalar: the first column of the first row, nil if no rows. Canonical numeric strings coerce to
+--- numbers (so `count(*)` compares as 2, not "2"); text like "007" is preserved verbatim.
 ---@param sql string
----@param params any[]?
----@return number|string|boolean|nil
+---@param params? any[]
+---@return string|number|nil
 function Client:query_value(sql, params) end
 
----No-op; the container teardown reaps everything.
+--- No-op: the client holds no connection — each call execs into the container.
 function Client:close() end
 
----The provisioned Postgres: `{ client, url, container }`.
----@class postgres.Resource
----@field client postgres.Client the client to run SQL against
----@field url string the `postgres://…` endpoint for the app under test
----@field container prova.Container the raw container (host_port, logs, run, exec, stop)
+--- The live resource returned by `postgres.container`.
+---@class postgres.Db
+---@field client postgres.Client  # docker-exec client, ready (the readiness gate ran `SELECT 1`)
+---@field url string              # postgres://user:password@127.0.0.1:<host_port>/database — hand it to the app under test
+---@field container any           # the managed container handle (`:run`), teardown tied to ctx
 
----@class postgres
-local postgres = {}
-
----Provision an ephemeral Postgres, gate on a connection that holds, and return the resource. Teardown
----is tied to `ctx`.
----@param ctx prova.Context
----@param opts { user?: string, password?: string, database?: string }?
----@return postgres.Resource
+--- Provision an ephemeral Postgres container, wait until a real query succeeds — the port opens
+--- before Postgres's one-time init restart, so readiness retries `SELECT 1` rather than trusting the
+--- port — and return the live resource. Teardown is tied to `ctx`.
+---@param ctx any
+---@param opts? postgres.ContainerOpts
+---@return postgres.Db
 function postgres.container(ctx, opts) end
 
 return postgres
