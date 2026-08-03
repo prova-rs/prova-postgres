@@ -13,5 +13,5 @@ prova = ">= 0.16"
 # Resolve THIS package from its own directory, so the self-tests can `require("postgres")` exactly as
 # a consumer would. A CONSUMER instead pins it by source — a released tag:
 #   postgres = { git = "https://github.com/prova-rs/prova-postgres", tag = "v1" }
-[packages]
+[dependencies]
 postgres = { path = "." }
