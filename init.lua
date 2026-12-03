@@ -1,7 +1,7 @@
--- prova-postgres — a PostgreSQL plugin via docker-exec over `psql` (zero native code). The
+-- prova-postgres — a PostgreSQL package via docker-exec over `psql` (zero native code). The
 -- "database" container shape: SQL, tabular output, and a first-boot restart that makes port-readiness
 -- a false-positive (so the readiness gate retries a real query). Re-expresses a bundled native client
--- to see the Lua+Docker surface cover databases too.
+-- to see the Lua+Docker surface cover databases too. Its contract is docs/design/contract.md.
 --
 --   local postgres = require("postgres")
 --   local db = postgres.container(ctx, { database = "orders" })   -- { client, url, container }
