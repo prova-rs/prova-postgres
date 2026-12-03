@@ -15,8 +15,12 @@ three fields: `client`, `url` and `container`.
 
 <!-- claim: ready-when-returned -->
 `container` returns a database that is ready: the first query a test sends is answered, with no
-wait or retry in the test. Postgres opens its port and then restarts once on first boot, so the
-package doesn't trust the open port: it retries `SELECT 1` until a query succeeds.
+wait or retry in the test.
+
+Two waits make that true. Prova waits for port 5432 to open, and the package then retries `SELECT 1`
+until a query succeeds. The `postgres` image runs its first-boot setup on a Unix socket only, so
+the TCP port opens only once the final server is up, and no proof here can tell the two waits
+apart; the query guards an image that opens the port earlier.
 
 <!-- claim: credentials -->
 `opts.user`, `opts.password` and `opts.database` set the role, its password and the database the

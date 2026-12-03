@@ -1,6 +1,6 @@
 -- prova-postgres — a PostgreSQL package via docker-exec over `psql` (zero native code). The
--- "database" container shape: SQL, tabular output, and a first-boot restart that makes port-readiness
--- a false-positive (so the readiness gate retries a real query). Re-expresses a bundled native client
+-- "database" container shape: SQL, tabular output, and a readiness gate that retries a real query
+-- rather than trusting the open port. Re-expresses a bundled native client
 -- to see the Lua+Docker surface cover databases too. Its contract is docs/design/contract.md.
 --
 --   local postgres = require("postgres")
@@ -83,8 +83,9 @@ local postgres = prova.containerized{
     return string.format("postgres://%s:%s@127.0.0.1:%d/%s",
       opts.user or "prova", opts.password or "prova", hp, opts.database or "prova")
   end,
-  -- The factory execs into the container; `SELECT 1` is the readiness gate. Postgres restarts once at
-  -- init (port opens before it's ready), so this raises until a real query succeeds → prova.retry loops.
+  -- The factory execs into the container; `SELECT 1` is the readiness gate: it raises until a real
+  -- query succeeds, and prova.retry loops. The official image keeps its first-boot server off TCP, so
+  -- the port wait usually suffices; the query guards an image that opens the port before it answers.
   client = function(_url, opts, container)
     local conn = {
       user = opts.user or "prova",
